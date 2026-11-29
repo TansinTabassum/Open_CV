@@ -1,7 +1,9 @@
 """Camera-independent tests for 21-point MediaPipe finger counting."""
 
-import pytest
+from math import cos, radians, sin
+
 import numpy as np
+import pytest
 
 from src.mediapipe_hands import (
     HandCountSmoother,
@@ -90,3 +92,52 @@ def test_mediapipe_hands_graph_initializes_and_processes_blank_roi() -> None:
         assert tracker.process(np.zeros((240, 320, 3), dtype=np.uint8)) is None
     finally:
         tracker.close()
+
+
+def _rotate_landmarks(points, angle_degrees: float):
+    """Rotate normalized landmarks around the wrist/palm center (0.5, 0.7)."""
+    rad = radians(angle_degrees)
+    c, s = cos(rad), sin(rad)
+    cx, cy = 0.5, 0.7
+    rotated = []
+    for x, y, z in points:
+        dx, dy = x - cx, y - cy
+        rotated.append((cx + dx * c - dy * s, cy + dx * s + dy * c, z))
+    return tuple(rotated)
+
+
+def test_counts_specific_gestures_zero_one_two_three_five_and_handedness() -> None:
+    # Fist = 0
+    assert count_raised_fingers(_landmarks(0, thumb_raised=False), "Right") == ()
+    # Index = 1
+    assert count_raised_fingers(_landmarks(1, thumb_raised=False), "Right") == (1,)
+    # Victory = 2
+    assert count_raised_fingers(_landmarks(2, thumb_raised=False), "Right") == (1, 2)
+    # Thumb + Index + Pinky = 3
+    pts = list(_landmarks(1, thumb_raised=True))
+    pts[18] = (0.67, 0.42, 0.0)
+    pts[20] = (0.67, 0.19, 0.0)
+    assert count_raised_fingers(tuple(pts), "Right") == (0, 1, 4)
+    # Open palm = 5 (both Right and mirrored Left)
+    right_palm = _landmarks(4, thumb_raised=True)
+    assert count_raised_fingers(right_palm, "Right") == (0, 1, 2, 3, 4)
+    left_palm = tuple((1.0 - x, y, z) for x, y, z in right_palm)
+    assert count_raised_fingers(left_palm, "Left") == (0, 1, 2, 3, 4)
+
+
+def test_counts_slightly_rotated_hand_without_requiring_upright_vertical() -> None:
+    victory_tilted = _rotate_landmarks(_landmarks(2, thumb_raised=False), 32.0)
+    assert count_raised_fingers(victory_tilted, "Right") == (1, 2)
+    palm_tilted = _rotate_landmarks(_landmarks(4, thumb_raised=True), -28.0)
+    assert count_raised_fingers(palm_tilted, "Right") == (0, 1, 2, 3, 4)
+
+
+def test_smoother_retains_current_count_on_tie_and_resets() -> None:
+    smoother = HandCountSmoother(window_size=6)
+    for _ in range(3):
+        assert smoother.update(2) == 2
+    for _ in range(3):
+        # 3 votes for 2 vs 3 votes for 4 -> tie retains 2
+        assert smoother.update(4) == 2
+    smoother.reset()
+    assert smoother.update(5) == 5

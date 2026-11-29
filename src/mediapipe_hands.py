@@ -94,13 +94,25 @@ def count_raised_fingers(
     raised: list[int] = []
     wrist = landmarks[WRIST]
     for finger_id, (mcp_id, pip_id, tip_id) in enumerate(FINGER_JOINTS, start=1):
+        mcp = landmarks[mcp_id]
         pip = landmarks[pip_id]
         tip = landmarks[tip_id]
         wrist_to_pip = _landmark_distance(wrist, pip, aspect_ratio)
         wrist_to_tip = _landmark_distance(wrist, tip, aspect_ratio)
-        is_above_pip = tip[1] < pip[1] - config.MP_FINGER_VERTICAL_MARGIN
+        # Project PIP->TIP onto the MCP->PIP axis so slight hand rotation is supported.
+        axis_x = (pip[0] - mcp[0]) * aspect_ratio
+        axis_y = pip[1] - mcp[1]
+        axis_length = hypot(axis_x, axis_y)
+        if axis_length > 1e-6:
+            tip_projection = (
+                (tip[0] - pip[0]) * aspect_ratio * axis_x
+                + (tip[1] - pip[1]) * axis_y
+            ) / axis_length
+        else:
+            tip_projection = 0.0
+        extends_along_finger = tip_projection > config.MP_FINGER_VERTICAL_MARGIN
         extends_past_joint = wrist_to_tip > wrist_to_pip + config.MP_FINGER_EXTENSION_MARGIN
-        if is_above_pip and extends_past_joint:
+        if extends_along_finger and extends_past_joint:
             raised.append(finger_id)
 
     thumb_tip = landmarks[THUMB_TIP]

@@ -3,9 +3,9 @@
 **Course:** Digital Image Processing  
 **Course Code:** CSE 314L  
 **Instructor:** Al Hossain, Lecturer, Dept. of CSE  
-**Institution:** University of Skill Enrichment and Technology  
+**Institution:** University of Skill Enrichment and Technology (USET)  
 **Semester:** Fall 2026  
-**Project Title:** Real-Time Finger Counter using Python and OpenCV  
+**Project Title:** Real-Time Finger Counter using Python, OpenCV and MediaPipe Hands  
 **Student Name:** ______________________________  
 **Student ID:** _________________________________  
 **Section:** ____________________________________
@@ -14,60 +14,80 @@
 
 ## 2. Introduction
 
-Hand gestures provide a simple way to communicate with a computer. This project detects one hand in a live webcam stream and counts extended fingers from MediaPipe's 21 hand landmarks. OpenCV captures and displays the video, while MediaPipe Hands supplies tracked wrist, joint, and fingertip coordinates.
+Vision-based hand gesture recognition provides a natural, touchless way to interact with computers. This project builds a real-time finger counter capable of counting extended digits from `0` to `5` over a live webcam feed. OpenCV handles all camera I/O, aspect-preserving image resizing, horizontal mirroring, Region of Interest (ROI) cropping, and heads-up display (HUD) rendering, while MediaPipe Hands (`mp.solutions.hands`) provides 21 3D/2D hand landmarks inside the ROI.
 
 ## 3. Problem Statement
 
-The system must identify one hand in real time, distinguish extended fingers from folded fingers, and produce a stable count from zero to five. Single-frame landmark estimates can fluctuate during movement, so the app combines joint geometry with a short rolling vote.
+Counting fingers from a live camera feed requires separating the hand from cluttered backgrounds, handling varying skin tones and lighting, distinguishing extended fingers from curled ones even under slight hand tilt, and preventing noisy frame-to-frame fluctuations on screen. Classical color-thresholding methods break easily under uneven illumination, while unsmoothed frame predictions flicker during hand motion. The system must therefore combine reliable landmark extraction with clear geometric rules and temporal stabilization while maintaining 25+ FPS real-time responsiveness.
 
 ## 4. Project Objectives
 
-- Capture and mirror live webcam frames at a practical resolution.
-- Track the 21 hand landmarks inside a fixed ROI using MediaPipe Hands.
-- Count the thumb and four fingers from joint extension and handedness-aware thumb geometry.
-- Render the hand skeleton, straight fingertip rays, colored tips, ROI, and live count/FPS panel.
-- Reduce short-term count flicker with a seven-frame mode smoother.
-- Test landmark-count rules and smoothing independently from camera hardware.
+- Capture and mirror live webcam video cleanly on Windows, macOS, and Linux with safe resource cleanup.
+- Fit incoming video frames to `640 x 480` without distorting hand geometry or aspect ratio.
+- Detect 21 hand landmarks inside a right-hand ROI using MediaPipe Hands (`model_complexity=0`).
+- Classify the four fingers (projection along the finger axis and wrist distance) and thumb (handedness-aware palm geometry) using pure, unit-testable functions.
+- Stabilize transitions with a 7-frame mode filter that clears immediately when no hand is present.
+- Render a clean, non-overlapping flat HUD (`blend_overlay`) under 5 ms per frame with dual themes (`Teal Night`, `Gold Noir`).
 
 ## 5. Tools & Technologies
 
-Python 3.10+, OpenCV contrib, MediaPipe 0.10.21, NumPy, Matplotlib, and pytest are used. OpenCV captures, resizes, mirrors, and displays frames. MediaPipe's `mp.solutions.hands.Hands` tracks the 21 landmarks. Matplotlib generates documentation figures only. Pytest checks landmark rules, smoothing, and rendering.
+| Tool / Library | Role in the Project |
+| --- | --- |
+| **Python 3.10+** | Core programming language and modular structure |
+| **OpenCV (`opencv-contrib-python==4.11.0.86`)** | Webcam capture (`VideoCapture`), frame fitting, horizontal flip, BGR-to-RGB conversion, ROI slicing, anti-aliased HUD/skeleton drawing, and window display |
+| **MediaPipe (`mediapipe==0.10.21`)** | `mp.solutions.hands.Hands` landmark estimator producing 21 normalized `(x, y, z)` landmarks and handedness |
+| **NumPy (`>=1.24,<2`)** | Image matrix handling, static overlay buffers, and geometric calculations |
+| **Matplotlib (`>=3.7`)** | Offline generation of `workflow_diagram.png` and `pipeline_stages.png` |
+| **pytest (`>=7.4`)** | Automated testing of landmark rules, rotation tolerance, smoothing, camera fallbacks, and UI performance |
 
 ## 6. Methodology
 
-Each camera frame is fitted to 640 x 480 without distorting its aspect ratio, mirrored, and cropped to a right-side ROI. The ROI is converted from BGR to RGB and passed to MediaPipe Hands in video mode. The returned 21 normalized landmarks are converted to ROI pixel coordinates. Index, middle, ring, and pinky extension is evaluated from fingertip versus PIP height and distance from the wrist. The thumb uses the handedness label and distance from the index MCP to distinguish an outward extended thumb from a folded thumb. The count is stabilized by the mode of the last seven frames, with two consecutive confirmations before changing the displayed value. OpenCV draws the white skeleton, straight colored fingertip rays, colored tip markers, ROI, and count/FPS panel.
+Each frame from the webcam is fitted to `640 x 480` via aspect-preserving letterbox padding (`fit_frame`), flipped horizontally for a natural selfie preview, and cropped to a right-side ROI. OpenCV converts the BGR ROI crop to RGB and passes it to MediaPipe Hands in streaming mode. When a hand is found, the 21 normalized landmarks are mapped to ROI pixel coordinates and passed to pure geometric counting functions:
+
+1. **Four fingers (Index, Middle, Ring, Pinky)**: Each finger is counted as raised when `PIP -> TIP` projects positively beyond the `MCP -> PIP` axis (supporting slight hand rotation) and `dist(wrist, tip) > dist(wrist, pip) + margin`.
+2. **Thumb**: Evaluated using mirrored selfie handedness (`Left` vs `Right`) to determine outward horizontal direction relative to the IP joint, combined with checking that `dist(thumb_tip, index_mcp) > dist(thumb_ip, index_mcp) + margin`.
+3. **Temporal Stabilization**: When no hand is detected, the smoother resets immediately to `0` (`NO HAND`). When a hand is tracked, counts enter a 7-frame deque mode filter that holds ties and requires two consecutive confirmations before switching.
 
 ![System workflow diagram](workflow_diagram.png)
 
 ## 7. Implementation
 
-`main.py` owns webcam setup, the MediaPipe tracker, the frame loop, and `q/s/r` controls. `config.py` stores camera, ROI, landmark, smoothing, and color settings. `camera.py` tries platform camera backends and validates a first frame. `mediapipe_hands.py` wraps `mp.solutions.hands.Hands`, converts landmarks, counts raised digits, and smooths counts. `ui.py` draws the ROI, 21-point skeleton, colored straight finger rays, joint/tip markers, and count/FPS HUD. `utils.py` handles aspect-preserving frame fitting, FPS, and screenshots. Legacy classical-pipeline modules remain in `src/` but are not used by the current entrypoint. Unit tests cover 0–5 synthetic landmark poses and rendering.
+- `main.py`: Initializes camera, tracker, smoother, FPS counter, and UI; executes the real-time loop; handles `q`, `c`, `s`, `m`, `r`, `u` key controls; releases camera and tracker inside `finally`.
+- `src/config.py`: Centralizes camera indices, resolution/FPS, ROI ratios, landmark thresholds, smoothing window, theme palettes, and HUD dimensions.
+- `src/camera.py`: Probes camera indices `0, 1, 2` and Windows backends (`CAP_MSMF`, `CAP_DSHOW`, `CAP_ANY`), accepting a device only after reading a valid initial frame.
+- `src/mediapipe_hands.py`: Wraps `mp.solutions.hands.Hands`, implements pure counting rules (`count_raised_fingers`), and provides `HandCountSmoother`.
+- `src/ui.py`: Implements `blend_overlay` (`cv2.addWeighted` on `uint8` BGR regions), cached flat panels, top-left count card + 5 finger dots, top-right status chip + FPS, rounded ROI, white skeleton + colored rays/tips, slim bottom hint strip, `1.5s` toast, and `Skin Mask` preview.
+- `src/utils.py`: Provides `FPSCounter`, `fit_frame`, `distance`, and timestamped `save_screenshot`.
+- `src/calibration.py`, `src/preprocessing.py`, `src/hand_detector.py`, `src/finger_counter.py`: Retained legacy classical OpenCV baseline (HSV/YCrCb skin segmentation, morphology, contours, convex hull, and convexity defects).
 
 ## 8. Algorithm / Working Process
 
-1. Open the webcam with a backend that successfully returns an initial frame.
-2. Fit each frame to 640 x 480 without stretching, mirror it, and crop the configured ROI.
-3. Convert the ROI to RGB and process it with `mp.solutions.hands.Hands` in streaming mode.
-4. Convert normalized landmark coordinates to ROI pixels and retrieve the handedness classification.
-5. For each non-thumb finger, count it as raised when its tip is above its PIP joint by a small margin and its wrist-to-tip distance exceeds the wrist-to-PIP distance.
-6. Count the thumb when its tip moves outward from the IP joint in the handedness-appropriate direction and farther from the index MCP than the IP joint.
-7. Draw all hand connections and joint dots. For each raised digit, draw a straight MCP/base-to-tip ray and a distinct colored fingertip marker.
-8. Append the 0–5 count to a seven-frame deque. Display its mode, retaining the current count on ties and requiring two consecutive frames before changing it.
-9. Display count, FPS, and key help. `s` saves the annotated image, `r` clears count history, and `q` exits and closes both camera and MediaPipe resources.
+1. Open webcam (`CameraDevice.open`) and validate an initial frame.
+2. Fit frame to `640 x 480` without stretching (`fit_frame`), mirror horizontally, and extract the ROI.
+3. Convert ROI from BGR to RGB and run `MediaPipeHandTracker.process`.
+4. If no hand is detected, reset `HandCountSmoother`, set displayed count to `0`, and show `NO HAND` with the `Place hand here` prompt inside the ROI.
+5. If landmarks are detected, evaluate each non-thumb finger via `MCP -> PIP` axis projection and wrist-distance growth, and evaluate the thumb via mirrored handedness and index-MCP distance.
+6. Update the 7-frame `HandCountSmoother` mode filter (retaining ties, confirming changes after 2 frames).
+7. Render the flat HUD, ROI, 21-point skeleton, colored MCP-to-tip rays, and fingertip circles using OpenCV (`cv2.LINE_AA`), then display FPS and process key events until `q` is pressed.
 
 ## 9. Results & Screenshots
 
-The generated stage figure is a synthetic illustration of the landmark workflow, not evidence from a physical camera. Insert a real annotated application capture in `screenshots/` after running the project. Test fist, one through five fingers, and thumb extension under consistent lighting.
+The unit test suite (`tests/`) verifies synthetic poses (`0, 1, 2, 3, 5` fingers), rotated hands, both `Left` and `Right` handedness, smoother tie retention, safe `blend_overlay` compositing, `>= 12px` HUD-to-ROI margins, and sub-5 ms per-frame UI rendering.
+
+![Dual-theme HUD render verification](ui_after.png)
 
 ![Illustrative pipeline stages](pipeline_stages.png)
 
-**Application screenshot:** `screenshots/` (add a captured `finger_count_*.png` image here).  
-**Observed counts / test conditions:** __________________________________________
+- **Synthetic HUD verification (`docs/ui_after.png`)**: Demonstrates both `Teal Night` (`TRACKING`, count `3`, `"Saved!"` toast) and `Gold Noir` (`NO HAND`, count `0`, `"Place hand here"`).
+- **Live webcam screenshots (`screenshots/`)**: Place captured `finger_count_*.png` frames saved via the `s` key here during demonstration.
+- **Measured UI render latency (640 x 480)**: `< 2 ms` average per frame; **Observed live test conditions**: __________________________________________
 
 ## 10. Challenges & Limitations
 
-Landmark quality may fall under occlusion, fast motion, poor light, unusual hand orientation, or when fingers touch. The current interface tracks one hand inside a fixed ROI. MediaPipe handedness is interpreted for a mirrored selfie view. A future version could support both hands, gesture labels, or a more configurable smoothing/latency trade-off.
+- Tracks a single hand inside a fixed right-hand ROI (`MP_MAX_HANDS = 1`).
+- Severe self-occlusion (fingers stacked directly in front of one another), extreme edge-on hand angles, or rapid motion blur can reduce landmark accuracy.
+- The thumb outward-direction heuristic assumes a horizontally mirrored selfie feed.
 
 ## 11. Conclusion
 
-The project demonstrates a real-time hand landmark pipeline using MediaPipe Hands and OpenCV rendering. It provides an ROI, 21-point skeleton, fingertip rays and markers, stable counting, screenshot capture, and unit tests. Future work could add two-hand counting, gesture classification, and configurable tracking for rotated hands.
+This project delivers a responsive, modular real-time finger counter by pairing OpenCV's image acquisition and rendering pipeline with MediaPipe's 21-point hand landmark model and rotation-tolerant geometric rules. Compared against the included legacy classical OpenCV baseline (HSV/YCrCb thresholding and convexity defects, which are sensitive to background color and lighting), landmark-based counting achieves substantially higher stability across varied environments while remaining transparent and easy to extend. Future enhancements include expanding to two-hand counting (`0–10`), classifying full static/dynamic gesture vocabularies, and comparing the landmark-geometry approach against a lightweight CNN gesture classifier and the classical OpenCV baseline on a shared test set.

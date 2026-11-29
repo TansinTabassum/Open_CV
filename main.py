@@ -40,8 +40,11 @@ def main() -> int:
             roi = frame[y1:y2, x1:x2]
 
             pose = tracker.process(roi)
-            observed_count = pose.count if pose is not None else 0
-            displayed_count = smoother.update(observed_count)
+            if pose is None:
+                smoother.reset()
+                displayed_count = 0
+            else:
+                displayed_count = smoother.update(pose.count)
 
             fps = fps_counter.update()
             clean_frame = frame.copy()

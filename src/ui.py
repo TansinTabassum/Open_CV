@@ -18,6 +18,7 @@ BgrColor = tuple[int, int, int]
 Rect = tuple[int, int, int, int]
 
 _TIP_LANDMARK_IDS = (4, 8, 12, 16, 20)
+_BASE_LANDMARK_IDS = (2, 5, 9, 13, 17)
 
 
 def roi_bounds(frame_shape: tuple[int, ...]) -> Rect:
@@ -514,22 +515,12 @@ class PremiumFingerCounterUI:
         connections: Iterable[tuple[int, int]],
         scale: float,
     ) -> None:
-        """Draw a clean hull, accent skeleton, gray joints, and solid white fingertips."""
+        """Draw white hand skeleton, small joint dots, straight rays, and tip circles."""
         layout = config.UI_LAYOUT
         ox, oy = roi[0], roi[1]
         points = tuple((x + ox, y + oy) for x, y in pose.points)
         if not points:
             return
-
-        hull_pts = cv2.convexHull(np.array(points, dtype=np.int32))
-        cv2.polylines(
-            frame,
-            [hull_pts],
-            True,
-            self.theme["hull"],
-            max(1, round(layout["hull_thickness"] * scale)),
-            cv2.LINE_AA,
-        )
 
         skeleton_thickness = max(1, round(layout["skeleton_thickness"] * scale))
         for start_id, end_id in connections:
@@ -542,6 +533,17 @@ class PremiumFingerCounterUI:
                 cv2.LINE_AA,
             )
 
+        ray_thickness = max(1, round(layout["ray_thickness"] * scale))
+        for finger_id in pose.raised_fingers:
+            cv2.line(
+                frame,
+                points[_BASE_LANDMARK_IDS[finger_id]],
+                points[_TIP_LANDMARK_IDS[finger_id]],
+                FINGER_COLORS[finger_id],
+                ray_thickness,
+                cv2.LINE_AA,
+            )
+
         joint_radius = max(1, round(layout["joint_radius"] * scale))
         for point in points:
             cv2.circle(frame, point, joint_radius, self.theme["joint"], -1, cv2.LINE_AA)
@@ -549,7 +551,7 @@ class PremiumFingerCounterUI:
         tip_radius = max(2, round(layout["tip_radius"] * scale))
         for finger_id in pose.raised_fingers:
             tip = points[_TIP_LANDMARK_IDS[finger_id]]
-            cv2.circle(frame, tip, tip_radius, self.theme["primary"], -1, cv2.LINE_AA)
+            cv2.circle(frame, tip, tip_radius, FINGER_COLORS[finger_id], -1, cv2.LINE_AA)
 
     def _draw_bottom_bar(self, frame: np.ndarray, scale: float) -> None:
         """Blend the cached bottom hint strip and render plain single-row hints."""
