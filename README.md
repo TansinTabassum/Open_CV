@@ -81,8 +81,11 @@ The app tries camera indices 0, 1, and 2 and requests 30 FPS where supported. On
 | Key | Action |
 | --- | --- |
 | `q` | Quit and release the camera |
+| `c` | Reinitialize the MediaPipe hand tracker |
 | `s` | Save the annotated frame under `screenshots/` |
+| `m` | Toggle the plain `Skin Mask` ROI preview window |
 | `r` | Reset the temporal count history |
+| `u` | Switch between `Teal Night` and `Gold Noir` themes |
 
 ## Best Results
 

@@ -6,7 +6,7 @@
 - `config.py`: Holds camera resolution/FPS, ROI proportions, MediaPipe confidence thresholds, landmark margins, smoother length, and UI colors.
 - `camera.py`: Tries configured indices/backends, requests 30 FPS, and selects only a backend that returns an initial frame.
 - `mediapipe_hands.py`: Wraps `mp.solutions.hands.Hands`, converts the 21 normalized landmarks to ROI pixels, classifies raised digits, and stabilizes counts with a seven-frame vote.
-- `ui.py`: Draws the thin white ROI, 21-point white skeleton, straight colored MCP-to-tip rays, small joint dots, large colored fingertip dots, and a translucent count/FPS panel.
+- `ui.py`: Draws the clean flat HUD, ROI, and hand overlay. The UI is strictly a presentation layer and does not affect the DIP/landmark detection pipeline.
 - `utils.py`: Fits camera frames without aspect-ratio distortion, calculates FPS, and saves timestamped screenshots.
 - `tests/test_mediapipe_hand_counter.py`: Tests upright fingers, thumb/handedness, topology validation, graph initialization, and smoothing.
 - `tests/test_mediapipe_render.py`: Checks the ROI, fingertip ray/marker, HUD labels, shortcuts, and rendering output.

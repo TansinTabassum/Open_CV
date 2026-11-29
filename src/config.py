@@ -20,8 +20,8 @@ MP_THUMB_EXTENSION_MARGIN = 0.025
 
 ROI_LEFT_RATIO = 0.52
 ROI_RIGHT_RATIO = 0.97
-ROI_TOP_RATIO = 0.10
-ROI_BOTTOM_RATIO = 0.92
+ROI_TOP_RATIO = 0.14
+ROI_BOTTOM_RATIO = 0.88
 
 HSV_LOWER_DEFAULT = (0, 20, 70)
 HSV_UPPER_DEFAULT = (25, 255, 255)
@@ -98,3 +98,105 @@ MP_WHITE = (245, 248, 250)
 MP_JOINT_COLOR = (245, 210, 150)
 MP_PANEL_WIDTH = 260
 MP_PANEL_HEIGHT = 112
+MP_TIP_RADIUS_COMPAT = 9
+
+THEME = {
+    "Teal Night": {
+        "panel": (22, 20, 18),
+        "border": (220, 225, 230),
+        "primary": (248, 248, 248),
+        "secondary": (185, 190, 195),
+        "accent": (195, 229, 0),
+        "warning": (105, 105, 235),
+        "dim": (85, 88, 92),
+        "roi_border": (195, 200, 205),
+        "joint": (150, 154, 160),
+        "hull": (215, 220, 225),
+        "skeleton": (195, 229, 0),
+    },
+    "Gold Noir": {
+        "panel": (18, 18, 22),
+        "border": (220, 225, 230),
+        "primary": (248, 248, 248),
+        "secondary": (185, 190, 195),
+        "accent": (87, 200, 255),
+        "warning": (105, 105, 235),
+        "dim": (85, 88, 92),
+        "roi_border": (195, 200, 205),
+        "joint": (150, 154, 160),
+        "hull": (215, 220, 225),
+        "skeleton": (87, 200, 255),
+    },
+}
+DEFAULT_THEME = "Teal Night"
+SAVE_CLEAN_SCREENSHOT = False
+
+UI_LAYOUT = {
+    "reference_width": 640,
+    "reference_height": 480,
+    "min_scale": 0.65,
+    "margin": 16,
+    "max_count": 5,
+    "card_width": 150,
+    "card_height": 90,
+    "card_radius": 10,
+    "panel_opacity": 0.72,
+    "panel_border_opacity": 0.25,
+    "card_pad_x": 14,
+    "card_label_y": 24,
+    "card_count_y": 74,
+    "label_font_scale": 0.45,
+    "label_font_thickness": 1,
+    "count_font_scale": 1.55,
+    "count_font_thickness": 3,
+    "dot_row_offset_y": 14,
+    "dot_radius": 5,
+    "dot_spacing": 24,
+    "status_chip_width": 110,
+    "status_chip_height": 28,
+    "status_chip_radius": 10,
+    "status_panel_opacity": 0.72,
+    "status_dot_offset_x": 14,
+    "status_dot_radius": 4,
+    "status_text_offset_x": 26,
+    "status_text_offset_y": 19,
+    "status_font_scale": 0.43,
+    "status_font_thickness": 1,
+    "fps_gap": 10,
+    "fps_font_scale": 0.43,
+    "fps_font_thickness": 1,
+    "roi_radius": 10,
+    "roi_border_thickness": 1,
+    "roi_corner_length": 14,
+    "roi_corner_thickness": 2,
+    "roi_caption_offset_y": 22,
+    "roi_caption_font_scale": 0.44,
+    "roi_caption_thickness": 1,
+    "hull_thickness": 1,
+    "skeleton_thickness": 1,
+    "tip_radius": 4,
+    "joint_radius": 2,
+    "bottom_bar_height": 28,
+    "bottom_bar_opacity": 0.72,
+    "bottom_hint_text": "Q Quit | C Calibrate | S Save | M Mask | R Reset | U Theme",
+    "hint_font_scale": 0.40,
+    "hint_font_thickness": 1,
+    "toast_text": "Saved!",
+    "toast_duration_seconds": 1.5,
+    "toast_bottom_gap": 10,
+    "toast_font_scale": 0.48,
+    "toast_font_thickness": 1,
+    "mask_window_width": 320,
+    "mask_window_height": 240,
+    "mask_title_text": "Skin Mask",
+    "mask_title_x": 12,
+    "mask_title_y": 24,
+    "mask_title_font_scale": 0.55,
+    "mask_title_thickness": 1,
+    "shadow_offset": 1,
+    "cv_font_reference_size": 24,
+    "compat_header_offset": 24,
+    "compat_count_offset": 68,
+    "compat_fps_x": 90,
+    "compat_footer_offset": 18,
+}

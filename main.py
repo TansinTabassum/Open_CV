@@ -7,7 +7,7 @@ import cv2
 from src import config
 from src.camera import open_camera
 from src.mediapipe_hands import HAND_CONNECTIONS, HandCountSmoother, MediaPipeHandTracker
-from src.ui import draw_mediapipe_hand_counter, roi_bounds
+from src.ui import PremiumFingerCounterUI, roi_bounds
 from src.utils import FPSCounter, fit_frame, save_screenshot
 
 
@@ -22,6 +22,7 @@ def main() -> int:
     tracker: MediaPipeHandTracker | None = None
     smoother = HandCountSmoother()
     fps_counter = FPSCounter()
+    ui = PremiumFingerCounterUI()
 
     try:
         tracker = MediaPipeHandTracker()
@@ -43,15 +44,11 @@ def main() -> int:
             displayed_count = smoother.update(observed_count)
 
             fps = fps_counter.update()
-            display = draw_mediapipe_hand_counter(
-                frame,
-                (x1, y1, x2, y2),
-                pose,
-                displayed_count,
-                fps,
-                HAND_CONNECTIONS,
-            )
+            clean_frame = frame.copy()
+            display = ui.render(frame, (x1, y1, x2, y2), pose,
+                                displayed_count, fps, HAND_CONNECTIONS)
             cv2.imshow(config.WINDOW_MAIN, display)
+            ui.show_mask_window(roi)
             key = cv2.waitKey(1) & 0xFF
 
             if key == ord("q"):
@@ -59,11 +56,24 @@ def main() -> int:
             if key == ord("s"):
                 try:
                     print(f"Screenshot saved: {save_screenshot(display)}")
+                    ui.notify_saved()
+                    if config.SAVE_CLEAN_SCREENSHOT:
+                        print(f"Clean screenshot saved: "
+                              f"{save_screenshot(clean_frame, 'screenshots/clean')}")
                 except OSError as error:
                     print(f"Screenshot error: {error}")
             elif key == ord("r"):
                 smoother.reset()
                 print("Finger count history reset")
+            elif key == ord("u"):
+                print(f"Theme: {ui.toggle_theme()}")
+            elif key == ord("m"):
+                ui.toggle_mask_window(roi)
+            elif key == ord("c"):
+                tracker.close()
+                tracker = MediaPipeHandTracker()
+                smoother.reset()
+                print("MediaPipe hand tracker reinitialized")
     except cv2.error as error:
         print(f"OpenCV application error: {error}")
         return 1
